@@ -1,0 +1,43 @@
+/* Isolated Girlfriend Era styles; no global desktop or HQ theme overrides. */
+.ge-icon[hidden]{display:none!important}
+.ge-dialog,.ge-takeover{border:1px solid #b98ba8;border-radius:22px;background:#211827;color:#fff4fa;padding:0;max-width:min(92vw,760px);width:760px;max-height:88dvh;overflow:auto;box-shadow:0 24px 90px #000a;font:15px/1.5 system-ui,sans-serif}
+.ge-dialog::backdrop,.ge-takeover::backdrop{background:#120b18db;backdrop-filter:blur(5px)}
+.ge-dialog-inner,.ge-event{padding:clamp(18px,4vw,38px)}
+.ge-top,.ge-row,.ge-state,.ge-footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.ge-top h2{margin:0}.ge-top small,.ge-meta,.ge-event small{color:#d6a9c6;letter-spacing:.05em;font-size:12px}
+#ge-hq-content,#ge-panel-content{font:15px/1.5 system-ui,sans-serif;color:#f5edf5;overflow-wrap:anywhere}
+#ge-hq-content h3,#ge-panel-content h3{font-size:22px;margin:18px 0 8px}
+#ge-hq-content h4,#ge-panel-content h4{font-size:17px;margin:16px 0 10px}
+#ge-hq-content p,#ge-panel-content p{margin:8px 0 12px}
+.ge-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.ge-dialog button,.ge-takeover button,#ge-hq-content button{border:1px solid #ad749d;background:#593652;color:#fff;border-radius:10px;padding:10px 14px;font:600 14px system-ui;cursor:pointer;min-height:42px;white-space:normal}
+.ge-dialog button:hover,.ge-takeover button:hover,#ge-hq-content button:hover,.ge-tabs [aria-pressed=true]{background:#a44d77;color:#fff}
+.ge-dialog button:disabled,#ge-hq-content button:disabled{opacity:.5;cursor:not-allowed}
+.ge-form,.ge-card{background:#2b2030;color:#f5edf5;border:1px solid #77516f;border-radius:15px;padding:16px;margin:12px 0;box-sizing:border-box}
+.ge-form label,.ge-replies label{display:grid;gap:5px;margin:10px 0;font-size:13px;color:#f6dcea}
+#ge-hq-content input:not([type=checkbox]),#ge-hq-content textarea,#ge-hq-content select,.ge-dialog input:not([type=checkbox]),.ge-dialog textarea,.ge-dialog select{width:100%;max-width:100%;box-sizing:border-box;border:1px solid #876a86;border-radius:8px;background:#170f1c;color:#fff4fa;padding:10px;font:inherit}
+.ge-form .ge-check{display:flex;align-items:center;gap:8px}
+.ge-form small,.ge-footer,.ge-state span{font-size:12px;color:#d6bdd2}
+.ge-card blockquote,.ge-event blockquote{margin:14px 0;padding:10px 14px;border-left:3px solid #d69abd;background:#fff1;color:inherit}
+.ge-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.ge-status{color:#f8dba4;min-height:1.4em}
+.ge-warning{color:#ffce93}
+.ge-replies{margin-top:12px;padding-top:8px;border-top:1px solid #77516f}
+.ge-media{display:block;max-width:100%;max-height:360px;margin:12px auto;border-radius:10px}
+.ge-event{text-align:center;max-width:640px;margin:auto}
+.ge-takeover{width:680px;background:radial-gradient(ellipse at top,#743d5d,#231528 70%);color:#fff5f8}
+.ge-theme-celebration{background:radial-gradient(ellipse at top,#7c5c34,#201b2b 70%)}
+.ge-theme-gotham{background:radial-gradient(ellipse at top,#2b456a,#111927 70%)}
+.ge-theme-holiday{background:radial-gradient(ellipse at top,#5d4c7d,#21182b 70%)}
+.ge-event h1{font:700 clamp(27px,6vw,51px)/1.12 Georgia,serif;margin:12px 0 22px;color:#fff5f8}
+.ge-event-heart{font-size:65px;margin:18px 0;animation:ge-rise .6s ease both}
+.ge-event p{font-size:17px;line-height:1.6}
+@keyframes ge-rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.ge-event-heart{animation:none}}
+.ge-news{margin:14px 0;padding:16px;border:1px solid #a76b88;border-radius:12px;background:#f9eaf0;color:#32152b}
+.ge-news h2{font-size:23px;margin:8px 0;color:#32152b}
+.ge-shelf-note{background:#59344f;color:#fff4fa;border-radius:9px;padding:10px;margin:10px}
+.ge-unlock-banner{display:block;border:1px solid #e6a3c4;background:#42213b;color:#fff;padding:10px;border-radius:12px;margin:8px;cursor:pointer}
+@media(max-width:600px){.ge-dialog,.ge-takeover{max-width:95vw;width:95vw;max-height:90dvh}.ge-form,.ge-card{padding:12px}.ge-row{justify-content:flex-start}.ge-event{padding:20px}}
+
+.ge-takeover{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;box-sizing:border-box;display:none}.ge-takeover[open]{display:grid;place-items:center}.ge-takeover .ge-event{width:min(94vw,680px);box-sizing:border-box}.ge-takeover .ge-event button{margin:8px}.ge-shelf-note button{margin:5px;border:1px solid #d7aacb;border-radius:7px;padding:7px;background:#28192b;color:white;cursor:pointer}

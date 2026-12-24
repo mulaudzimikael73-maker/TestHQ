@@ -1,0 +1,177 @@
+/* Girlfriend Era · TESTR / Test HQ only. Both sides share the TEST Worker. */
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),hq=!!$('hqSidebar'),ROLE=hq?'mikael':'lizzy';
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const codeKey='lizzy_girlfriend_era_private_test_v1',seenKey='lizzy_ge_seen_memories_v1';
+const uid=()=>crypto.randomUUID?.()||('ge_'+Date.now()+'_'+Math.random().toString(36).slice(2));
+const localDay=()=>new Date(Date.now()+7200000).toISOString().slice(0,10);
+const dateTime=v=>v?new Date(Date.parse(v)+7200000).toISOString().slice(0,16):'';
+const utc=v=>v?v+':00+02:00':'';
+const when=v=>v?new Date(v).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg',dateStyle:'medium',timeStyle:'short'}):'';
+const options=(k,items)=>items.map(([v,t])=>'<option value="'+esc(v)+'" '+(k===v?'selected':'')+'>'+esc(t)+'</option>').join('');
+const snoozed=new Set();
+let state=null,active=false,tab='archive',editing=null,eventEditing=null,templateKey='launch',busy=false,pollBusy=false,lastStatus='',currentOverlay=null,privateCode='';
+try{privateCode=localStorage.getItem(codeKey)||''}catch{}
+const themes=[['girlfriend','Girlfriend Era'],['celebration','Birthday celebration'],['holiday','National holiday'],['appreciation','Appreciation'],['gotham','Gotham']];
+const names={mikael:'Batman',lizzy:'Catwoman'};
+function base(){const raw=hq?(window.MikaelHQTestWorkerURL||$('testWorkerUrl')?.value||localStorage.getItem('mickyhq_test_worker_url_v1')):window.LIZZY_TELEGRAM_WORKER_URL;if(!raw)throw Error('Connect the separate TEST Worker first.');const u=new URL(raw,location.href);if(!['https:','http:'].includes(u.protocol))throw Error('Invalid TEST Worker URL.');u.pathname=u.pathname.replace(/\/$/,'')+'/girlfriend-era';u.search='';u.hash='';return u}
+async function api(action,data={},id){const res=await fetch(base(),{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action,...data,opId:id,...(hq?{hqKey:window.MikaelHeistSession?.().key||$('hqKey')?.value||''}:{lizzyKey:privateCode})})});const x=await res.json().catch(()=>({}));if(!res.ok||!x.success){const e=new Error(x.error||'Test Worker unavailable.');e.status=res.status;throw e}return x}
+const status=msg=>{lastStatus=msg||'';const e=$('ge-status');if(e)e.textContent=lastStatus};
+function seenMemories(){try{return JSON.parse(localStorage.getItem(seenKey)||'[]')}catch{return []}}
+function updateArchiveBadge(mark=false){if(hq||!state)return;const ids=(state.entries||[]).filter(e=>e.author==='mikael'&&e.visibility==='shared'&&(!e.releaseAt||Date.parse(e.releaseAt)<=Date.now())).map(e=>e.id);let seen=seenMemories();if(mark){seen=[...new Set([...seen,...ids])];localStorage.setItem(seenKey,JSON.stringify(seen))}const unread=ids.filter(id=>!seen.includes(id)).length;const b=$('ge-desktop');if(b){b.setAttribute?.('aria-label','Our Butterfly Archive'+(unread?' · '+unread+' new memories':''));const caption=b.querySelector('.ge-caption');if(caption)caption.textContent=unread?'Our Butterfly Archive · '+unread+' new':'Our Butterfly Archive'}}
+function setState(s){state=s;active=!!s.active;updateActive();updateArchiveBadge();decorate();maybeShow();}
+function updateActive(){
+ window.GirlfriendEra.official=active;
+ if(hq)return;
+ const icon=$('ge-desktop');if(icon)icon.hidden=!active;
+ const h=$('proposal')?.querySelector('h2'),p=$('proposal')?.querySelector('p'),y=$('yesButton'),n=$('noButton');
+ if(active&&h&&!h.dataset.geChanged){const ch=$('celebration')?.querySelector('h1');if(ch)ch.textContent='💗 Our next chapter';h.dataset.geChanged='1';h.textContent='Will you be my boyfriend? ❤️';if(p)p.textContent='Send your own little declaration to Batman, or continue whenever you like.';if(y)y.textContent='Write my declaration 💌';if(n){n.textContent='Continue without sending';n.style.transform='none'}}
+}
+function getRoot(){return hq?$('ge-hq-content'):$('ge-panel-content')}
+function isOpen(){return hq?!$('girlfriend-era')?.classList.contains('hidden'):!!$('ge-panel')?.open}
+function shell(){if(hq)return;const host=$('desktopArea');if(host&&!$('ge-desktop')){const b=document.createElement('button');b.type='button';b.id='ge-desktop';b.className='desktopIcon ge-icon';b.hidden=true;b.innerHTML='<span class="desktopEmoji">🦋</span><span class="ge-caption">Our Butterfly Archive</span>';b.onclick=()=>open('archive');host.append(b)}
+ if(!$('ge-panel')){const d=document.createElement('dialog');d.id='ge-panel';d.className='ge-dialog';d.innerHTML='<div class="ge-dialog-inner"><header class="ge-top"><div><small>LIZZYOS</small><h2>Our little world</h2></div><button type="button" data-ge="close" aria-label="Close">✕</button></header><div id="ge-panel-content"></div></div>';document.body.append(d);d.addEventListener('click',handleClick);d.addEventListener('submit',handleSubmit);d.addEventListener('change',handleChange)}
+}
+async function refresh({renderNow=true,publicOnly=false}={}){
+ if(pollBusy)return;pollBusy=true;
+ try{
+  if(!hq){const r=await fetch(base(),{cache:'no-store'});const s=await r.json();if(!r.ok||!s.success)throw Error('Test Worker unavailable.');active=!!s.active;updateActive();if(!active||publicOnly||!privateCode){if(renderNow&&isOpen())render();maybeShow();return}}
+  if(hq&&!(window.MikaelHeistSession?.().key||$('hqKey')?.value))return;
+  setState(await api('state'));if(renderNow&&isOpen())render();
+ }catch(e){if(e.status===401&&!hq){privateCode='';localStorage.removeItem(codeKey);state=null}if(renderNow&&isOpen()){status(e.message);render()}}
+ finally{pollBusy=false}
+}
+function open(t='archive'){tab=t;editing=null;if(!hq){shell();const d=$('ge-panel');if(!d.open)d.showModal()}render();refresh();}
+const mediaInput=(old)=>'<label>Optional photo or voice note <input name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,audio/mpeg,audio/mp4,audio/wav,audio/webm,audio/ogg,audio/aac,audio/x-m4a"></label>'+ (old?.mediaId?'<label class="ge-check"><input type="checkbox" name="removeMedia"> Remove previous attachment</label>':'')+'<small>Up to about 1.25 MB. No files are published until you save.</small>';
+function mediaButton(e){return e.mediaId?'<button type="button" data-ge="media" data-id="'+esc(e.mediaId)+'">Open attachment</button><div data-media-slot="'+esc(e.mediaId)+'"></div>':''}
+const field=(name,label,value='',type='text',extra='')=>'<label>'+esc(label)+'<input type="'+type+'" name="'+name+'" value="'+esc(value)+'" '+extra+'></label>';
+const area=(name,label,value='',max=4000)=>'<label>'+esc(label)+'<textarea name="'+name+'" rows="4" maxlength="'+max+'">'+esc(value)+'</textarea></label>';
+const button=(action,label,extra='')=>'<button type="button" data-ge="'+action+'" '+extra+'>'+label+'</button>';
+function nav(){const tabs=[['archive','🦋 Butterfly Archive'],['boyfriend','💌 Declaration'],...(hq?[['settings','⚙️ Launch & settings'],['takeovers','🎉 Takeovers'],['bank','🏦 Bank gift']]:[['celebrations','🎉 Celebrations']])];return '<nav class="ge-tabs">'+tabs.map(([k,v])=>button('tab',v,'data-tab="'+k+'" aria-pressed="'+(tab===k)+'"')).join('')+'</nav>'}
+function render(){
+ if(!hq&&tab==='archive'&&privateCode&&state&&isOpen())updateArchiveBadge(true);
+ const host=getRoot();if(!host)return;const intro=hq?'<div class="ge-state"><strong>'+(active?'Girlfriend Era active':'Standby · private preparation')+'</strong><span>'+esc(state?.startDate||'')+'</span></div>':'';
+ let inner='';
+ if(!hq&&!active)inner='<p>This experience is not available yet.</p>';
+ else if(!hq&&!privateCode)inner='<form data-ge-form="unlock" class="ge-form"><h3>Open your private space</h3><p>Enter the access code Micky gave you. Your drafts and memories stay private.</p>'+field('key','Private access code','','password','required autocomplete="current-password"')+'<button type="submit">Unlock</button></form>';
+ else if(!state)inner='<p>Connecting to the test Worker…</p>';
+ else if(tab==='archive')inner=archive();
+ else if(tab==='boyfriend')inner=boyfriend();
+ else if(tab==='settings'&&hq)inner=settings();
+ else if(tab==='takeovers'&&hq)inner=takeovers();
+ else if(tab==='bank'&&hq)inner=bank();
+ else if(tab==='celebrations')inner=celebrations();
+ else inner=archive();
+ host.innerHTML=intro+((hq||active&&privateCode&&state)?nav():'')+'<div class="ge-status" id="ge-status" role="status">'+esc(lastStatus)+'</div>'+inner+'<footer class="ge-footer">'+button('refresh','Refresh')+(!hq&&privateCode?button('lock','Lock private space'):'')+'</footer>';
+}
+function archive(){
+ const entries=state.entries||[],own=entries.filter(e=>e.author===ROLE),shared=entries.filter(e=>e.visibility==='shared'&&(!e.releaseAt||Date.parse(e.releaseAt)<=Date.now()));
+ const privateItems=own.filter(e=>!shared.includes(e)),e=editing?own.find(x=>x.id===editing):null;
+ return '<h3>Our Butterfly Archive</h3><p>The little moments that made us feel something. Free, shared, and written by both of you.</p>'+
+ '<form data-ge-form="entry_save" class="ge-form"><h4>'+(e?'Edit your memory':'Add a memory')+'</h4>'+field('title','Title',e?.title,'text','required maxlength="160"')+field('date','Memory date (optional)',e?.date||localDay(),'date')+area('body','What happened and how it made you feel',e?.body,6000)+field('quote','Memorable quote (optional)',e?.quote,'text','maxlength="500"')+mediaInput(e)+'<label>Release<select name="visibility">'+options(e?.visibility||'draft',[['draft','Save privately as a draft'],['shared','Share with '+names[ROLE==='lizzy'?'mikael':'lizzy']]])+'</select></label>'+field('releaseAt','Optional scheduled release (SAST)',dateTime(e?.releaseAt),'datetime-local')+'<div class="ge-row"><button type="submit">Save memory</button>'+(e?button('new','Cancel edit'):'')+'</div></form>'+
+ '<h4>Shared memories · '+shared.length+'</h4>'+(shared.length?shared.map(card).join(''):'<p>No shared memories yet. Add your first butterfly when you’re ready.</p>')+
+ '<h4>Your private drafts & scheduled memories · '+privateItems.length+'</h4>'+(privateItems.length?privateItems.map(card).join(''):'<p>Nothing waiting to be shared.</p>');
+}
+function card(e){
+ const mine=e.author===ROLE,visible=e.visibility==='shared'&&(!e.releaseAt||Date.parse(e.releaseAt)<=Date.now()),replies=(state.replies||[]).filter(r=>r.entryId===e.id);
+ return '<article class="ge-card"><div class="ge-meta">🦋 From '+names[e.author]+' · '+esc(e.date||when(e.createdAt))+' · '+(visible?'Shared':e.visibility==='draft'?'Private draft':'Scheduled '+when(e.releaseAt))+'</div><h4>'+esc(e.title)+'</h4><p class="ge-pre">'+esc(e.body)+'</p>'+(e.quote?'<blockquote>'+esc(e.quote)+'</blockquote>':'')+mediaButton(e)+(mine?'<div class="ge-row">'+button('edit','Edit','data-id="'+esc(e.id)+'"')+button('delete','Remove','data-id="'+esc(e.id)+'"')+'</div>':'')+
+ (visible?'<div class="ge-replies">'+replies.map(r=>'<p><strong>'+names[r.author]+':</strong> '+esc(r.body)+'</p>').join('')+'<form data-ge-form="reply" data-id="'+esc(e.id)+'"><label>Write a response<textarea name="body" rows="2" maxlength="2000" required></textarea></label><button type="submit">Share response</button></form></div>':'')+'</article>'
+}
+function boyfriend(){
+ const d=state.declaration;
+ if(!active)return '<h3>Will you be my boyfriend?</h3><p>The original date request remains unchanged until you activate the Girlfriend Era.</p>';
+ if(d)return '<h3>Will you be my boyfriend?</h3><article class="ge-card"><div class="ge-meta">Catwoman · '+esc(when(d.createdAt))+'</div><p class="ge-pre">'+esc(d.message||'Will you be my boyfriend? ❤️')+'</p>'+(d.response?'<hr><div class="ge-meta">Batman · '+esc(when(d.response.createdAt))+'</div><p class="ge-pre">'+esc(d.response.message)+'</p>':hq?'<form data-ge-form="boyfriend_reply">'+area('message','Your personal response')+'<button type="submit">Send response</button></form>':'<p>Waiting for Batman’s response.</p>')+'</article>';
+ if(hq)return '<h3>Will you be my boyfriend?</h3><p>Catwoman has not sent a declaration yet.</p>';
+ return '<form class="ge-form" data-ge-form="boyfriend"><h3>Will you be my boyfriend? ❤️</h3><p>Your declaration is optional, free and private between the two of you.</p>'+area('message','Add a personal message (optional)')+'<button type="submit">Send to Batman</button></form>';
+}
+function settings(){
+ const c=state.settings||{},b=c.birthdays||{};
+ return '<h3>Relationship Command Centre</h3>'+(!state.lizzyKeyConfigured?'<p class="ge-warning">Set the GIRLFRIEND_LIZZY_KEY secret on the separate TEST Worker before activation (at least 16 characters).</p>':'<p>Private access code is configured on the test Worker.</p>')+
+ (!active?'<form class="ge-form" data-ge-form="activate"><h4>Activate the Girlfriend Era</h4>'+field('startDate','Official relationship start date',c.startDate||localDay(),'date','required max="'+localDay()+'"')+'<label class="ge-check"><input type="checkbox" name="confirm" required> We have both agreed to become official.</label><button type="submit" '+(!state.lizzyKeyConfigured?'disabled':'')+'>Activate Girlfriend Era</button><small>All published features become available. The launch takeover is displayed today in South African time.</small></form>':'<p>Official since '+esc(state.startDate)+'. The original date question has changed on TESTR.</p>')+
+ '<form class="ge-form" data-ge-form="settings"><h4>Automatic occasions</h4>'+field('startDate','Relationship start date',c.startDate||'','date','max="'+localDay()+'"')+field('lizzyBirthday','Lizzy birthday (MM-DD)',b.lizzy,'text','placeholder="MM-DD" maxlength="5"')+field('mikaelBirthday','Micky birthday (MM-DD)',b.mikael,'text','placeholder="MM-DD" maxlength="5"')+
+ '<label class="ge-check"><input type="checkbox" name="monthly" '+(c.monthly?'checked':'')+'> Celebrate monthly anniversaries too</label><label class="ge-check"><input type="checkbox" name="holidays" '+(c.holidays?'checked':'')+'> Existing LizzyOS national holidays</label><label class="ge-check"><input type="checkbox" name="notify" '+(c.notify?'checked':'')+'> Telegram notifications</label><button type="submit">Save settings</button></form>';
+}
+function takeovers(){
+ const c=state.settings||{},events=c.events||[],defaults=state.eventDefaults||{},catalog=state.holidayCatalog||[];
+ const tmpl=c.templates?.[templateKey]||defaults[templateKey.split(':')[0]]||{},ev=events.find(x=>x.id===eventEditing)||{};
+ const list=[['launch','Girlfriend Era launch'],['anniversary','Anniversaries'],['birthday_lizzy','Lizzy birthday'],['birthday_mikael','Micky birthday'],['holiday','Default national holiday'],...catalog.map(x=>['holiday:'+x.id,x.title+' · '+x.date])];
+ return '<h3>Homepage Takeovers</h3><p>Private previews, automated occasion templates and scheduled custom events. All times use SAST.</p>'+
+ '<form class="ge-form" data-ge-form="template"><h4>Occasion template</h4><label>Occasion<select id="ge-template" name="kind">'+options(templateKey,list)+'</select></label>'+eventFields(tmpl)+mediaInput(tmpl)+'<div class="ge-row"><button type="submit">Save private template</button>'+button('preview','Preview')+'</div></form>'+
+ '<form class="ge-form" data-ge-form="event_save"><h4>'+(eventEditing?'Edit takeover':'Create custom takeover')+'</h4>'+eventFields(ev)+field('startAt','Starts (SAST)',dateTime(ev.startAt),'datetime-local','required')+field('endAt','Ends (SAST)',dateTime(ev.endAt),'datetime-local','required')+mediaInput(ev)+'<label class="ge-check"><input type="checkbox" name="published" '+(ev.published?'checked':'')+'> Publish at the scheduled time (untick for private draft)</label><div class="ge-row"><button type="submit">Save event</button>'+button('preview','Preview')+(eventEditing?button('new-event','Cancel edit'):'')+'</div></form>'+
+ '<h4>Currently active</h4>'+((state.events||[]).map(e=>'<article class="ge-card"><strong>'+esc(e.title)+'</strong><p>'+esc(e.message)+'</p>'+button('cancel-event','Cancel takeover','data-id="'+esc(e.id)+'"')+'</article>').join('')||'<p>No takeover active.</p>')+
+ '<h4>Custom events</h4>'+(events.map(e=>'<article class="ge-card"><strong>'+esc(e.title)+'</strong><p>'+esc(when(e.startAt))+' – '+esc(when(e.endAt))+' · '+(e.published?'Scheduled / published':'Private draft')+'</p><div class="ge-row">'+button('edit-event','Edit','data-id="'+esc(e.id)+'"')+(e.published?button('cancel-event','Unpublish','data-id="'+esc(e.id)+'"'):'')+'</div></article>').join('')||'<p>No custom events yet.</p>')+
+ '<h4>Delivered on TESTR</h4>'+Object.values(state.views||{}).map(v=>'<article class="ge-card"><strong>'+esc(v.event?.title)+'</strong><p>Displayed: '+esc(when(v.shownAt))+(v.dismissedAt?' · Dismissed: '+esc(when(v.dismissedAt)):'')+'</p></article>').join('');
+}
+function eventFields(e){return '<label>Theme<select name="theme">'+options(e.theme||'girlfriend',themes)+'</select></label>'+field('title','Headline',e.title,'text','required maxlength="160"')+area('message','Personal greeting',e.message)+field('alfred','Alfred’s commentary',e.alfred,'text','maxlength="500"')+field('headline','Daily Gobshite headline',e.headline,'text','maxlength="220"')+field('autoGiftMB','Optional one-time MB gift when displayed',e.autoGiftMB||0,'number','min="0" max="10000" step="1"')}
+function bank(){return '<h3>Bank of Micky</h3><p>Issue an optional real claimable test MB voucher through the existing Bank of Micky, rather than changing the current balance directly.</p><form class="ge-form" data-ge-form="gift">'+field('occasion','Occasion','Girlfriend Era','text','required maxlength="120"')+field('amount','Gift amount (MB)','','number','required min="1" max="10000" step="1"')+'<button type="submit" '+(!active?'disabled':'')+'>Issue claimable deposit</button></form><h4>Issued gifts</h4>'+((state.settings.gifts||[]).map(x=>'<article class="ge-card"><strong>+'+x.amount+' MB · '+esc(x.occasion)+'</strong><p>'+esc(when(x.createdAt))+' · Bank voucher issued</p></article>').join('')||'<p>No gifts issued.</p>')}
+function celebrations(){const a=Object.values(state.views||{}).sort((a,b)=>b.shownAt.localeCompare(a.shownAt));return '<h3>Our celebrations</h3><p>Revisit the occasions you have opened.</p>'+(a.map(v=>'<article class="ge-card"><h4>'+esc(v.event?.title)+'</h4><p class="ge-pre">'+esc(v.event?.message)+'</p><p>'+esc(when(v.shownAt))+'</p>'+mediaButton(v.event||{})+'</article>').join('')||'<p>No celebrations opened yet.</p>')}
+async function readMedia(file){if(!file||!file.size)return '';if(file.size>1300000)throw Error('Attachment must be smaller than 1.25 MB.');return await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('Could not read attachment.'));r.readAsDataURL(file)})}
+async function handleSubmit(ev){
+ const f=ev.target.closest('[data-ge-form]');if(!f)return;ev.preventDefault();if(busy)return;
+ const a=f.dataset.geForm,d=Object.fromEntries(new FormData(f)),id=f.dataset.opId||(f.dataset.opId=uid());busy=true;f.querySelectorAll('button').forEach(x=>x.disabled=true);
+ try{
+  if(a==='unlock'){const old=privateCode;privateCode=String(d.key||'').trim();try{setState(await api('state'));localStorage.setItem(codeKey,privateCode);window.renderPendingMickyDeposits?.()}catch(e){privateCode=old;throw e}status('Private space unlocked.');render();return}
+  if(a==='entry_save'){d.id=editing||undefined;d.releaseAt=utc(d.releaseAt);d.removeMedia=!!d.removeMedia;d.media=await readMedia(d.media);if(!hq&&d.visibility==='shared'&&!active)throw Error('Not active.')}
+  if(a==='reply')d.id=f.dataset.id;
+  if(a==='activate'){d.confirm=!!d.confirm;if(!confirm('Activate the Girlfriend Era on TESTR now?'))return}
+  if(a==='settings'){d.birthdays={lizzy:d.lizzyBirthday||'',mikael:d.mikaelBirthday||''};d.monthly=!!d.monthly;d.holidays=!!d.holidays;d.notify=!!d.notify}
+  if(a==='template'||a==='event_save'){d.media=await readMedia(d.media);d.removeMedia=!!d.removeMedia;if(a==='event_save'){d.id=eventEditing||undefined;d.startAt=utc(d.startAt);d.endAt=utc(d.endAt);d.published=!!d.published}}
+  if(a==='gift'){if(!confirm('Issue '+d.amount+' MB as a TEST bank voucher?'))return}
+  const result=await api(a,d,id);setState(result);editing=null;eventEditing=null;status('Saved.'+(result.telegram==='failed'?' Telegram delivery failed; data was saved.':''));render();
+ }catch(e){status(e.message); /* keep inputs and same operation ID for retry */}
+ finally{busy=false;f.querySelectorAll('button').forEach(x=>x.disabled=false)}
+}
+async function handleClick(ev){
+ const b=ev.target.closest('[data-ge]');if(!b)return;const a=b.dataset.ge;try{
+ if(a==='close'){$('ge-panel')?.close();maybeShow();return}
+ if(a==='tab'){tab=b.dataset.tab;editing=null;render();return}
+ if(a==='refresh'){await refresh();return}
+ if(a==='lock'){privateCode='';localStorage.removeItem(codeKey);state=null;window.renderPendingMickyDeposits?.();render();return}
+ if(a==='edit'){editing=b.dataset.id;render();getRoot()?.querySelector('[data-ge-form="entry_save"]')?.scrollIntoView({block:'start'});return}
+ if(a==='new'){editing=null;render();return}
+ if(a==='edit-event'){eventEditing=b.dataset.id;render();getRoot()?.querySelector('[data-ge-form="event_save"]')?.scrollIntoView({block:'start'});return}
+ if(a==='new-event'){eventEditing=null;render();return}
+ if(a==='media'){b.disabled=true;const x=await api('media',{mediaId:b.dataset.id});const spot=b.nextElementSibling;putMedia(spot,x.data);b.disabled=false;return}
+ if(a==='preview'){const f=b.closest('form'),d=Object.fromEntries(new FormData(f));let media=await readMedia(d.media);const old=f.dataset.geForm==='template'?state.settings.templates?.[templateKey]:state.settings.events.find(x=>x.id===eventEditing);if(!media&&!d.removeMedia&&old?.mediaId)media=(await api('media',{mediaId:old.mediaId})).data;showOverlay({...d,id:'preview'},true,media);return}
+ if(a==='delete'||a==='cancel-event'){if(!confirm(a==='delete'?'Remove your memory?':'Cancel this takeover?'))return;b.disabled=true;setState(await api(a==='delete'?'entry_delete':'event_cancel',{id:b.dataset.id},b.dataset.opId||(b.dataset.opId=uid())));status('Saved.');render();return}
+ }catch(e){status(e.message);b.disabled=false}
+}
+function handleChange(e){if(e.target.id==='ge-template'){templateKey=e.target.value;render()}}
+function putMedia(host,data){if(!host||!/^data:(image|audio)\//.test(data||''))return;host.replaceChildren();const node=document.createElement(data.startsWith('data:image/')?'img':'audio');node.src=data;if(node.tagName==='AUDIO')node.controls=true;else node.alt='Shared memory attachment';node.className='ge-media';host.append(node)}
+function desktopVisible(){const d=$('desktopArea'),scene=$('secretEnding');return !!d&&!d.classList.contains('hidden')&&!!scene&&!scene.classList.contains('hidden')}
+function maybeShow(){
+ if(hq||!active||!desktopVisible()||document.hidden)return;
+ if(!privateCode){if(!$('ge-unlock-banner')){const b=document.createElement('button');b.id='ge-unlock-banner';b.className='ge-unlock-banner';b.textContent='💌 You have something new from Micky';b.onclick=()=>open('archive');$('desktopArea')?.prepend(b)}return}
+ $('ge-unlock-banner')?.remove();
+ if(!state||$('ge-panel')?.open)return;
+ const events=state.events||[];if(currentOverlay&&!events.some(e=>e.id===currentOverlay.id)){ $('ge-takeover')?.close();currentOverlay=null}
+ if(currentOverlay)return;
+ const event=events.find(e=>!state.views?.[e.id]?.dismissedAt&&!snoozed.has(e.id));if(event)showOverlay(event,false);
+}
+function showOverlay(e,preview=false,media=''){
+ if($('ge-takeover')?.open)return;
+ const d=document.createElement('dialog');d.id='ge-takeover';d.className='ge-takeover ge-theme-'+(themes.some(t=>t[0]===e.theme)?e.theme:'girlfriend');
+ d.innerHTML='<div class="ge-event"><small>'+(preview?'PRIVATE PREVIEW · TEST HQ':'A SPECIAL MESSAGE FROM THE PRESIDENTIAL OFFICE')+'</small><div class="ge-event-heart">'+(e.theme==='celebration'?'🎉':e.theme==='gotham'?'🦇':'💗')+'</div><h1>'+esc(e.title||'A little surprise')+'</h1><p class="ge-pre">'+esc(e.message)+'</p><div id="ge-event-media"></div>'+(e.mediaId&&!media?'<button type="button" id="ge-show-media">Open attachment</button>':'')+(e.autoGiftMB>0?'<p>🎁 '+esc(e.autoGiftMB)+' MB gift · Claim in Bank of Micky</p>':'')+(e.alfred?'<blockquote>Alfred: '+esc(e.alfred)+'</blockquote>':'')+'<button type="button" id="ge-dismiss">'+(preview?'Close preview':'Continue to LizzyOS')+'</button><p id="ge-overlay-status" role="status"></p></div>';
+ document.body.append(d);if(!preview)currentOverlay=e;d.showModal();if(media)putMedia($('ge-event-media'),media);else if(e.mediaId&&!preview)api('media',{mediaId:e.mediaId}).then(x=>{if(d.open)putMedia($('ge-event-media'),x.data)}).catch(()=>{});
+ $('ge-show-media')?.addEventListener('click',async()=>{try{putMedia($('ge-event-media'),(await api('media',{mediaId:e.mediaId})).data)}catch(err){$('ge-overlay-status').textContent=err.message}});
+ const remove=()=>{d.close();d.remove();if(!preview)currentOverlay=null};
+ let seenOp=uid(),dismissOp=uid(),seenPromise=Promise.resolve();
+ if(!preview&&!document.hidden){seenPromise=api('view',{id:e.id},seenOp).then(x=>{setState(x);if(e.autoGiftMB>0)window.renderPendingMickyDeposits?.()}).catch(err=>{$('ge-overlay-status').textContent='Could not record display yet: '+err.message})}
+ async function dismiss(){if(preview){remove();return}const btn=$('ge-dismiss');btn.disabled=true;try{await seenPromise;setState(await api('view',{id:e.id,dismiss:true},dismissOp));remove();maybeShow()}catch(err){snoozed.add(e.id);remove();status('Takeover closed locally; the dismissal could not sync.');maybeShow()}}
+ $('ge-dismiss').onclick=dismiss;d.addEventListener('cancel',ev=>{ev.preventDefault();dismiss()});
+ d.addEventListener('close',()=>{d.remove();if(!preview)currentOverlay=null});
+}
+function decorate(){
+ if(!active)return;
+ const event=state?.events?.[0];
+ if(hq){const host=$('mickynews');if(host){let el=$('ge-hq-newspaper');if(!event?.headline){el?.remove();return}if(!el){el=document.createElement('article');el.id='ge-hq-newspaper';el.className='ge-news';host.prepend(el)}el.innerHTML='<small>THE DAILY GOBSHITE · CURRENT TESTR HEADLINE</small><h2>'+esc(event.headline)+'</h2><p>'+esc(event.message)+'</p>';}return}
+ for(const p of document.querySelectorAll('.newsPage')){const existing=p.querySelector('.ge-news');const headline=event?.headline;if(!headline){existing?.remove();continue}if(existing?.dataset.event===event.id&&existing?.textContent.includes(headline))continue;existing?.remove();const a=document.createElement('article');a.className='ge-news';a.dataset.event=event.id;a.innerHTML='<small>THE DAILY GOBSHITE · SPECIAL HEADLINE</small><h2>'+esc(headline)+'</h2><p>'+esc(event.message)+'</p>';(p.querySelector('.newsHeader')||p.firstElementChild)?.after(a)}
+ const shelf=$('secretShelfPanel');if(shelf&&!shelf.querySelector('.ge-shelf-note')){const p=document.createElement('p');p.className='ge-shelf-note';p.textContent='The Girlfriend Era is here. Your shared memories are always free. ';const b=document.createElement('button');b.type='button';b.textContent='Open Our Butterfly Archive';b.onclick=()=>open('archive');p.append(b);shelf.prepend(p)}
+}
+window.GirlfriendEra={official:false,open,refresh,decorate};
+function init(){shell();if(hq){const host=$('ge-hq-content');host?.addEventListener('click',handleClick);host?.addEventListener('submit',handleSubmit);host?.addEventListener('change',handleChange);document.querySelectorAll('[data-view="mickynews"]').forEach(b=>b.addEventListener('click',()=>refresh({renderNow:false})));document.querySelectorAll('[data-view="girlfriend-era"]').forEach(b=>b.addEventListener('click',()=>{tab='settings';render();refresh()}));$('logoutBtn')?.addEventListener('click',()=>{state=null;active=false;lastStatus='';if(host)host.replaceChildren()})}
+ else{refresh();document.addEventListener('click',()=>setTimeout(()=>{decorate();maybeShow()},100));window.addEventListener('focus',()=>refresh({renderNow:false}));document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh({renderNow:false})});setInterval(()=>{if(!document.hidden)refresh({renderNow:false})},90000)}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
