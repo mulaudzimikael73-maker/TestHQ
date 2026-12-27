@@ -41,3 +41,9 @@
 @media(max-width:600px){.ge-dialog,.ge-takeover{max-width:95vw;width:95vw;max-height:90dvh}.ge-form,.ge-card{padding:12px}.ge-row{justify-content:flex-start}.ge-event{padding:20px}}
 
 .ge-takeover{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;box-sizing:border-box;display:none}.ge-takeover[open]{display:grid;place-items:center}.ge-takeover .ge-event{width:min(94vw,680px);box-sizing:border-box}.ge-takeover .ge-event button{margin:8px}.ge-shelf-note button{margin:5px;border:1px solid #d7aacb;border-radius:7px;padding:7px;background:#28192b;color:white;cursor:pointer}
+
+/* Butterfly Archive lives exclusively inside Lizzy's Our World. */
+#ge-our-world-mount:empty{display:none}
+.ge-world-archive[hidden]{display:none!important}
+.ge-world-archive{display:flex;align-items:center;gap:10px;min-height:44px;padding:10px 16px;border:1px solid #ad749d;border-radius:12px;background:#593652;color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer}
+.ge-world-archive:hover{background:#82476d}
