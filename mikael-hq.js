@@ -159,6 +159,7 @@ $("mgPhoto").onchange=()=>{
   else{$("mgPostResult").textContent="Choose an image or video file.";$("mgPhoto").value="";clearMgPreview()}
 };
 const mgPush=command=>api("mg_hq_push",{command});
+let mgDraftRequestId="",mgDraftSignature="";
 function mgMediaMarkup(p,media){
   if(media){
     if(p.mediaType==="video"){
@@ -167,6 +168,7 @@ function mgMediaMarkup(p,media){
     }else if(media.preview)return `<div class="mgImg"><img src="${esc(media.preview)}" alt="Photo posted by ${esc(mgName(p.userId))}"></div>`;
   }
   if(p.thumb)return `<div class="mgImg"><img src="${esc(p.thumb)}" alt=""></div>`;
+  if(!p.mediaAvailable)return '<div class="mgCardArt"><p>Text post</p></div>';
   return p.mediaType==="video"?'<div class="mgCardArt mgLoadingMedia"><i>🎬</i><p>Loading video…</p></div>':'<div class="mgCardArt mgLoadingMedia" style="background:linear-gradient(135deg,#ff4d9a,#7a35dc)"><i>📷</i><p>Loading photo…</p></div>';
 }
 async function mgLoadMedia(post){
@@ -236,7 +238,7 @@ function mgRenderKeepingDrafts(){
 }
 function mgRenderFeed(){
   const feed=$("mgFeed"),posts=mgSnap?.posts||[];
-  if(!posts.length){feed.innerHTML='<div class="mgEmpty">No synced posts yet.<br>Open MizzyGram on Lizzy’s site once, then press ↻.</div>';return}
+  if(!posts.length){feed.innerHTML='<div class="mgEmpty">No synced posts yet.<br>New shared activity appears automatically.</div>';return}
   const shown=posts.slice(0,40);
   feed.innerHTML=shown.map(p=>{
     const rx=Object.entries(p.rx||{}).map(([k,n])=>`${(MG_REACTS.find(x=>x[0]===k)||[0,"❤️"])[1]} ${n}`).join(" · ")||"No reactions yet";
@@ -277,24 +279,25 @@ async function loadMg(){
   const live=$("mgLive");
   try{
     const d=await api("mg_snapshot_get");if(!mgMayRefresh())return;mgSnap=mgMergeSocial(d.snapshot||{posts:[]},mgReceipts);
-    if(live){live.classList.add("on");live.textContent=mgSnap.at?`● synced ${mgAgo(mgSnap.at)} ago`:"● connected"}
+    if(live){live.classList.add("on");live.textContent=mgSnap.at?`● connected`:"● connected"}
     mgRenderFeed();
   }catch(e){if(live){live.classList.remove("on");live.textContent="○ not synced"}$("mgFeed").innerHTML=`<div class="mgEmpty">No posts synced yet.<br>${esc(e.message)}<br><br>Open MizzyGram on Lizzy’s site, then press ↻.</div>`}
 }
 $("mgRefresh").onclick=loadMg;
-document.querySelector('[data-view="mizzygram"]')?.addEventListener("click",()=>{$("viewTitle").textContent="📸 MizzyGram HQ";loadMg();clearInterval(mgTimer);mgTimer=setInterval(loadMg,8000)});
+document.querySelector('[data-view="mizzygram"]')?.addEventListener("click",()=>{$("viewTitle").textContent="📸 MizzyGram HQ";loadMg();clearInterval(mgTimer);mgTimer=setInterval(()=>{if(!document.hidden&&!$("mizzygram")?.classList.contains("hidden"))loadMg()},20000)});
 $("mgPost").onclick=async()=>{
   const caption=$("mgCaption").value.trim(),f=$("mgPhoto").files[0],tags=$("mgTags").value.trim();
   if(!caption&&!f&&!tags){$("mgPostResult").textContent="Add a photo, video, caption or hashtags first.";return}
-  $("mgPost").disabled=true;$("mgPostResult").textContent="Sending to MizzyGram queue…";
+  $("mgPost").disabled=true;$("mgPostResult").textContent="Saving to MizzyGram…";
   try{
     const cmd={kind:"post",account:mgAcct,caption,tags,mood:$("mgMood").value,audience:mgAudience};
     if(f&&/^video\//.test(f.type)){const v=await mgVideo(f);Object.assign(cmd,{mediaType:"video",video:v.video,videoType:v.videoType,duration:v.duration})}
     else if(f&&/^image\//.test(f.type)){cmd.mediaType="photo";cmd.image=await mgImage(f)}
     else if(f)throw new Error("Choose an image or video file.");
-    const out=await mgPush(cmd);if(!out?.success)throw new Error(out?.error||"Worker did not accept the post.");
-    $("mgPostResult").textContent="✅ Worker received it. It will appear when Lizzy’s MizzyGram syncs (normally within 10 seconds while open).";
-    $("mgCaption").value="";$("mgTags").value="";$("mgPhoto").value="";clearMgPreview();
+    const signature=JSON.stringify(cmd);if(signature!==mgDraftSignature){mgDraftSignature=signature;mgDraftRequestId=crypto.randomUUID()}
+    const out=await mgPush({...cmd,requestId:mgDraftRequestId});if(!out?.saved)throw new Error(out?.error||"Worker did not accept the post.");
+    $("mgPostResult").textContent="✅ Post saved. Lizzy will receive it automatically.";
+    mgDraftRequestId="";mgDraftSignature="";$("mgCaption").value="";$("mgTags").value="";$("mgPhoto").value="";clearMgPreview();
     setTimeout(loadMg,3500);setTimeout(loadMg,11000);
   }catch(e){$("mgPostResult").textContent="❌ "+e.message}finally{$("mgPost").disabled=false}
 };

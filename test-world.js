@@ -7,7 +7,7 @@ const STOCKS=[
 const MAX_MEDIA=16*1024*1024;
 const FULFILLED_KEY="testhq-ent-fulfilled-v1";
 let snapshot=null,timer=null,lastDeliveryMsg="";
-const selectedFiles=new Map();
+const selectedFiles=new Map(),selectedRequestIds=new Map();
 function loadFulfilled(){try{return new Set(JSON.parse(localStorage.getItem(FULFILLED_KEY)||"[]"))}catch{return new Set()}}
 const fulfilledIds=loadFulfilled();
 function saveFulfilled(){try{localStorage.setItem(FULFILLED_KEY,JSON.stringify([...fulfilledIds].slice(-150)))}catch{}}
@@ -52,13 +52,15 @@ function render(){
  const prices=$("worldPrices"),purchases=$("worldPurchases"),status=$("worldEntStatus");if(!prices||!purchases)return;
  const stocks=snapshot?.stocks||[];
  prices.innerHTML=stocks.length?stocks.map(s=>`<div><span><b>${esc(s.ticker)}</b> ${esc(s.name)}</span><strong>${Number(s.price||0).toFixed(2).replace(/\.00$/,'')} MB ${s.frozen?'❄️':''}</strong></div>`).join(""):'<div class="worldEmpty">Open The Internet on LizzyOS once so the market can sync here.</div>';
+ const holdings=$("worldHoldings"),summary=$("worldPortfolioSummary");
+ if(holdings&&snapshot?.holdings){const h=Object.entries(snapshot.holdings).filter(([,v])=>v.shares>0);holdings.innerHTML=h.length?h.map(([k,v])=>'<div>'+esc(k)+' · '+Number(v.shares)+' shares · average '+Number(v.avg).toFixed(2)+' MB</div>').join(""):"No shares owned.";if(summary)summary.textContent=Number(snapshot.portfolioValue||0).toFixed(2)+" MB portfolio";}
  const all=snapshot?.purchases||[];
- const ps=all.filter(p=>p.status!=="ready"&&!fulfilledIds.has(p.id));
+ const ps=all.filter(p=>p.status!=="ready"&&(!fulfilledIds.has(p.id)||p.status==="sent"));
  status.textContent=lastDeliveryMsg|| (snapshot?.at?`● Synced ${new Date(snapshot.at).toLocaleString()} · Spendable ${Number(snapshot.cash||0).toFixed(2).replace(/\.00$/,'')} MB`:'○ Waiting for LizzyOS to sync');
  purchases.innerHTML=ps.length?ps.slice().reverse().map(p=>{
   const selected=selectedFiles.get(p.id),accept=acceptFor(p),chooser=chooserFor(p);
   return `<article class="worldPurchase">
-   <div class="worldPurchaseHead"><div><b>${typeLabel(p)}</b><span>${esc(p.title)} · ${esc(p.tier)} · ${Number(p.price||0)} MB</span></div><em class="${p.status==='ready'?'ready':'waiting'}">${p.status==='ready'?'READY':'WAITING FOR MEDIA'}</em></div>
+   <div class="worldPurchaseHead"><div><b>${typeLabel(p)}</b><span>${esc(p.title)} · ${esc(p.tier)} · ${Number(p.price||0)} MB</span></div><em class="${p.status==='ready'?'ready':'waiting'}">${p.status==='ready'?'READY':p.status==='sent'?'SENT · AWAITING RECEIPT':'WAITING FOR MEDIA'}</em></div>
    <p>Purchased ${new Date(p.boughtAt).toLocaleString()}</p>
    <label class="worldUpload"><input type="file" data-world-media="${esc(p.id)}" accept="${accept}"><span>${selected?'✅ '+esc(selected.name):chooser} <small>${selected?formatBytes(selected.size):'up to 16 MB'}</small></span></label>
    ${selected?`<div class="worldUploadResult"><b>✅ File selected:</b> ${esc(selected.name)} · ${formatBytes(selected.size)}<br><span>Ready to upload.</span></div>`:""}
@@ -71,7 +73,7 @@ function render(){
   if(!file){selectedFiles.delete(id);render();return}
   const err=validate(p,file);
   if(err){selectedFiles.delete(id);if(result)result.textContent='❌ '+err;input.value='';return}
-  selectedFiles.set(id,file);render();
+  selectedFiles.set(id,file);selectedRequestIds.set(id,crypto.randomUUID());render();
  });
  purchases.querySelectorAll('[data-world-deliver]').forEach(b=>b.onclick=()=>deliver(b.dataset.worldDeliver));
 }
@@ -97,10 +99,10 @@ async function deliver(id){
   const normalizedMime=isM4A?'audio/mp4':(file.type||(isAudio?'audio/mpeg':'video/mp4'));
   const media=await dataURL(file,normalizedMime);
   if(result)result.textContent=`Uploading ${file.name}…`;
-  await api('world_media_put',{purchaseId:id,media:{data:media,mediaType:isAudio?'audio':'video',mime:normalizedMime,name:file.name,size:file.size}});
-  selectedFiles.delete(id);
-  fulfilledIds.add(id);saveFulfilled();
-  lastDeliveryMsg=`✅ ${p.title} sent to Lizzy. Request removed from HQ.`;
+  await api('world_media_put',{purchaseId:id,requestId:selectedRequestIds.get(id)||crypto.randomUUID(),media:{data:media,mediaType:isAudio?'audio':'video',mime:normalizedMime,name:file.name,size:file.size}});
+  selectedFiles.delete(id);selectedRequestIds.delete(id);
+  /* server tracks sent versus actually received */
+  lastDeliveryMsg=`✅ ${p.title} saved on the server. Lizzy will receive it automatically.`;
   render();
   setTimeout(()=>{lastDeliveryMsg='';load()},2500);
  }catch(e){if(result)result.textContent='❌ '+e.message}

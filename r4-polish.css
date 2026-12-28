@@ -1,0 +1,33 @@
+/* HQ R4: compact existing control surfaces; no navigation items removed. */
+#ge-hq-content .ge-state{padding-bottom:11px;border-bottom:1px solid #644455}
+#ge-hq-content .ge-status:empty{display:none}
+#ge-hq-content h3{margin:12px 0 7px;line-height:1.2}
+#ge-hq-content .ge-form,#ge-hq-content .ge-card{border-radius:10px;background:#261e29;border-color:#654b5d}
+#ge-hq-content .ge-tabs{gap:6px}
+#ge-hq-content .ge-tabs button{border-radius:8px;padding:8px 12px}
+.ge-archive-head{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.ge-archive-head h3{margin:0!important}.ge-archive-head p{font-size:13px;margin:4px 0!important;opacity:.82}
+.ge-memory-actions{display:flex;align-items:center;gap:8px}.ge-memory-actions button{font-size:18px}
+.ge-memory-tools,.ge-replies{margin-top:9px;font-size:13px}
+.ge-memory-tools summary,.ge-replies summary,#ge-hq-content details summary{cursor:pointer}
+.ge-take-row{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #654b5d;padding:10px 0;min-width:0}
+.ge-take-row>div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ge-take-row>div:first-child:has(small){flex-direction:column;align-items:flex-start;gap:3px}
+.ge-take-row small{display:block;color:#c9b1c4;font-size:12px}
+#ge-hq-content .ge-take-row .ge-primary{background:#a44d77;border-color:#ba6b93}
+#ge-hq-content .ge-take-row button{padding:8px 12px;min-height:39px}
+.ge-form details{margin:12px 0}
+.r4-receipt-panel{margin:16px 0;border:1px solid #654b5d;padding:13px;border-radius:10px}
+.r4-receipt-panel summary{cursor:pointer;font-weight:600}
+.r4-receipts{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;margin-top:12px}
+.r4-receipts>div,.r4-receipts>b{padding:9px 0;border-bottom:1px solid #654b5d}.r4-receipts small{display:block;opacity:.72;overflow-wrap:anywhere}
+#app main .section-intro{gap:12px;align-items:flex-start}
+#app main .view{min-width:0}
+#app main .view input:not([type=checkbox]):not([type=radio]),#app main .view textarea,#app main .view select{max-width:100%;box-sizing:border-box}
+#mickynews .mnPaper{border:1px solid #c8b9a4!important;border-radius:0!important;background:#fffdf7!important;color:#30261d!important;padding:clamp(13px,3vw,28px)!important}
+#mickynews .mnMast{border-top:4px double #332e28;border-bottom:3px double #332e28;color:#30261d!important}
+#mickynews .mnMast>div{font-family:Georgia,serif;line-height:1.05;letter-spacing:-.05em}
+#mickynews .mnPaper h2,#mickynews .mnPaper h1{font-family:Georgia,serif;color:#30261d!important}
+#mickynews .mnPaper p,#mickynews .mnPaper small,#mickynews .mnKicker{color:#54483a!important}
+#mickynews .mnPaper .mnNote{color:#714429!important}
+@media(max-width:600px){.ge-archive-head{align-items:flex-start}.ge-take-row{flex-wrap:wrap}.ge-take-row>div{gap:5px}.ge-take-row button{font-size:12px!important}.r4-receipts{font-size:13px}}
